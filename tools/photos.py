@@ -36,7 +36,9 @@ def slug(word):
 def words():
     """(pos, word) of every noun and verb of the decks (data.js)."""
     data = open(os.path.join(ROOT, 'data.js'), encoding='utf8').read()
-    return [(c['p'], c['e']) for c in json.loads(data[data.index('=') + 1:].rstrip().rstrip(';')) if c['p'] in ('n', 'v')]
+    cs = json.loads(data[data.index('=') + 1:].rstrip().rstrip(';'))
+    # nouns and verbs of the decks, plus the nouns the Sumerian/Akkadian word cards show (c.f = 'n' + English noun)
+    return list(dict.fromkeys([(c['p'], c['e']) for c in cs if c['p'] in ('n', 'v') and 'L' not in c] + [(c['f'][0], c['f'][1:]) for c in cs if c.get('f')]))
 
 def overrides():
     out = {}

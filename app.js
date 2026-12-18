@@ -1,11 +1,16 @@
-// Cards: your own Instagram of the most frequent nouns and verbs in Russian, English and Thai.
+// Cards: your own Instagram of the most frequent nouns and verbs in Russian, English and Thai (plus Sumerian and Akkadian signs, numbers and short words).
 // You pick the language you know (base) and the deck you study (target). A post is a photo and the deck word;
 // a tap opens the translation, transcription, example and voice. The heart means "I know it" and fades after 30 days.
 // Data: CONCEPTS (data.js), EXAMPLES (examples.js), PHOTOS (photos.js); built by tools/.
 
-const LANGS = ['ru', 'en', 'th'];
-const CODE = { ru: 'RU', en: 'EN', th: 'TH' };
-const FIELD = { ru: 'r', en: 'e', th: 't' };   // concept field holding the word of each language
+const LANGS = ['ru', 'en', 'th'];                // languages you know (base)
+const ANCIENT = ['sux', 'akk'];                  // dead languages: decks only (target); their cards carry c.L and the word in c.a
+const TARGETS = [...LANGS, ...ANCIENT];
+const CODE = { ru: 'RU', en: 'EN', th: 'TH', sux: 'SUX', akk: 'AKK' };
+const FIELD = { ru: 'r', en: 'e', th: 't', sux: 'a', akk: 'a' };   // concept field holding the word of each language
+const KINDS = { ancient: ['a', 'g', 'w', 'm', 's'], th: ['a', 'n', 'v', 'p', 'c', 'd', 'l'], other: ['a', 'n', 'v', 'p', 'c', 'd'] };
+const kindsOf = target => ANCIENT.includes(target) ? KINDS.ancient : target === 'th' ? KINDS.th : KINDS.other;
+const baseWord = c => c[FIELD[state.base]] || c.e;   // the ancient cards have no Thai: English then
 const DECK_SIZE = 1000;
 const NO_RANK = 1e9;      // words missing from a frequency list go to the end of the deck
 const STORAGE_KEY = 'cards';
@@ -13,26 +18,26 @@ const STORAGE_KEY = 'cards';
 const TEXT = {
   ru: {
     title: 'Cards — слова как в инстаграме', search: 'Поиск…', empty: 'Ничего не найдено',
-    n: 'Существительные', v: 'Глаголы', p: 'Местоимения', c: 'Цвета', d: 'Цифры', l: 'Алфавит', all: 'Все', copy: 'Копировать', example: 'Пример', copied: 'Скопировано', translate: 'Google Переводчик',
+    n: 'Существительные', v: 'Глаголы', p: 'Местоимения', c: 'Цвета', d: 'Цифры', l: 'Алфавит', g: 'Знаки', w: 'Слова', m: 'Числа', s: 'Слоги', all: 'Все', copy: 'Копировать', example: 'Пример', copied: 'Скопировано', translate: 'Google Переводчик',
     offSave: 'Сохранить раздел для офлайна (≈ {mb} МБ)', offBusy: 'Сохраняю: {p}% · нажмите, чтобы остановить', offDone: 'Раздел сохранён: работает без интернета', offSaver: 'Включена экономия трафика: сохранение отключено', noneYet: 'Пока ничего не выучено: ставьте сердечки.', share: 'Поделиться карточкой', like: 'Выучил', recall: 'Забыл? Вспомнил — нажмите ещё раз', listen: 'Послушать', known: 'выучено', recallN: 'пора вспомнить',
     description: 'До 1000 частотных существительных и глаголов английского, русского и тайского в карточках с иконками, транскрипцией и переводом.',
-    credits: 'Фото: {pixabay}, Wikimedia Commons. Частотность: wordfreq (en/ru), Thai National Corpus (th). Переводы подобраны вручную.',
+    credits: 'Фото: {pixabay}, Wikimedia Commons. Частотность: wordfreq (en/ru), Thai National Corpus (th). Переводы подобраны вручную. Клинопись: ORACC OGSL; картинки знаков нарисованы в коде.',
     projects: 'Другие проекты:',
   },
   en: {
     title: 'Cards — vocabulary in cards', search: 'Search…', empty: 'Nothing found',
-    n: 'Nouns', v: 'Verbs', p: 'Pronouns', c: 'Colors', d: 'Digits', l: 'Alphabet', all: 'All', copy: 'Copy', example: 'Example', copied: 'Copied', translate: 'Google Translate',
+    n: 'Nouns', v: 'Verbs', p: 'Pronouns', c: 'Colors', d: 'Digits', l: 'Alphabet', g: 'Signs', w: 'Words', m: 'Numbers', s: 'Syllables', all: 'All', copy: 'Copy', example: 'Example', copied: 'Copied', translate: 'Google Translate',
     offSave: 'Save this section for offline (≈ {mb} MB)', offBusy: 'Saving: {p}% · tap to stop', offDone: 'Section saved: works without internet', offSaver: 'Data saver is on: saving is disabled', noneYet: 'Nothing learned yet: tap the hearts.', share: 'Share this card', like: 'I know it', recall: 'Forgot? Recalled it — tap again', listen: 'Listen', known: 'learned', recallN: 'to recall',
     description: 'Up to 1000 frequent nouns and verbs in English, Russian and Thai, with icons, transcriptions and translations.',
-    credits: 'Photos: {pixabay}, Wikimedia Commons. Frequency: wordfreq (en/ru), Thai National Corpus (th). Translations curated by hand.',
+    credits: 'Photos: {pixabay}, Wikimedia Commons. Frequency: wordfreq (en/ru), Thai National Corpus (th). Translations curated by hand. Cuneiform: ORACC OGSL; the sign pictures are drawn in code.',
     projects: 'Other projects:',
   },
   th: {
     title: 'Cards — เรียนคำศัพท์ด้วยบัตรคำ', search: 'ค้นหา…', empty: 'ไม่พบคำที่ค้นหา',
-    n: 'คำนาม', v: 'คำกริยา', p: 'สรรพนาม', c: 'สี', d: 'ตัวเลข', l: 'ตัวอักษร', all: 'ทั้งหมด', copy: 'คัดลอก', example: 'ตัวอย่าง', copied: 'คัดลอกแล้ว', translate: 'Google แปลภาษา',
+    n: 'คำนาม', v: 'คำกริยา', p: 'สรรพนาม', c: 'สี', d: 'ตัวเลข', l: 'ตัวอักษร', g: 'สัญลักษณ์', w: 'คำ', m: 'ตัวเลขโบราณ', s: 'พยางค์', all: 'ทั้งหมด', copy: 'คัดลอก', example: 'ตัวอย่าง', copied: 'คัดลอกแล้ว', translate: 'Google แปลภาษา',
     offSave: 'บันทึกหมวดนี้ไว้ใช้ออฟไลน์ (≈ {mb} MB)', offBusy: 'กำลังบันทึก: {p}% · แตะเพื่อหยุด', offDone: 'บันทึกหมวดนี้แล้ว ใช้ได้โดยไม่ต้องมีอินเทอร์เน็ต', offSaver: 'เปิดโหมดประหยัดข้อมูลอยู่ จึงปิดการบันทึก', noneYet: 'ยังไม่มีคำที่จำได้ กดหัวใจได้เลย', share: 'แชร์การ์ดนี้', like: 'จำได้แล้ว', recall: 'ลืมแล้ว? นึกออกแล้วกดอีกครั้ง', listen: 'ฟัง', known: 'จำได้', recallN: 'ควรทบทวน',
     description: 'คำนามและคำกริยาที่พบบ่อยสูงสุดภาษาละ 1,000 คำ ในภาษาอังกฤษ รัสเซีย และไทย พร้อมไอคอน การถอดเสียง และคำแปล',
-    credits: 'ภาพถ่าย: {pixabay}, Wikimedia Commons · ความถี่คำ: wordfreq (en/ru), Thai National Corpus (th) · คำแปลคัดสรรด้วยตนเอง',
+    credits: 'ภาพถ่าย: {pixabay}, Wikimedia Commons · ความถี่คำ: wordfreq (en/ru), Thai National Corpus (th) · คำแปลคัดสรรด้วยตนเอง · อักษรลิ่ม: ORACC OGSL ภาพสัญลักษณ์วาดด้วยโค้ด',
     projects: 'โครงการอื่น:',
   },
 };
@@ -54,7 +59,7 @@ const icon = (name, size = 'size-5') => `<svg class="${size}" viewBox="0 0 24 24
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const norm = s => s.toLowerCase().replace(/ё/g, 'е');
-const otherLangs = lang => LANGS.filter(l => l !== lang);
+const otherLangs = lang => TARGETS.filter(l => l !== lang);   // decks you can study from this base language
 
 // ---- state -------------------------------------------------------------------------------
 
@@ -66,14 +71,14 @@ function loadState() {
   if (LANGS.includes(saved.base)) state.base = saved.base;
   if (otherLangs(state.base).includes(saved.target)) state.target = saved.target;
   else state.target = otherLangs(state.base)[0];
-  if (['n', 'v', 'p', 'c', 'd', 'l', 'a'].includes(saved.pos)) state.pos = saved.pos;
-  if (state.pos === 'l' && state.target !== 'th') state.pos = 'a';   // the alphabet is Thai only
+  if (kindsOf(state.target).includes(saved.pos)) state.pos = saved.pos;
+  if (!kindsOf(state.target).includes(state.pos)) state.pos = 'a';   // the alphabet is Thai only; signs, syllables and numbers are Sumerian/Akkadian
 }
 
 function setState(patch) {
   Object.assign(state, patch);
   if (state.target === state.base) state.target = otherLangs(state.base)[0];
-  if (state.pos === 'l' && state.target !== 'th') state.pos = 'a';
+  if (!kindsOf(state.target).includes(state.pos)) state.pos = 'a';
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
   paintChrome();
   paintGrid();
@@ -81,20 +86,20 @@ function setState(patch) {
 
 // ---- deck: most frequent first, then the authored order --------------------------------
 
-CONCEPTS.forEach(c => { c.s = norm([c.e, c.r, c.t, c.x, c.w, c.n, c.l].join(' ')); });   // search text
+CONCEPTS.forEach(c => { c.s = norm([c.e, c.r, c.t, c.x, c.w, c.n, c.l, c.a].join(' ')); });   // search text
 
 const decks = new Map();
 function deck() {
   const key = state.target + state.pos;
-  if (!decks.has(key)) decks.set(key, state.pos === 'a' ? [...deckOf('p'), ...mix(['n', 'v', 'c'].map(deckOf))] : deckOf(state.pos));
+  if (!decks.has(key)) decks.set(key, state.pos !== 'a' ? deckOf(state.pos) : ANCIENT.includes(state.target) ? mix(['g', 'w', 'm', 's'].map(deckOf)) : [...deckOf('p'), ...mix(['n', 'v', 'c'].map(deckOf))]);
   return decks.get(key);
 }
 
 function deckOf(pos) {
-  const field = FIELD[state.target], seen = new Set();
+  const field = FIELD[state.target], seen = new Set(), dead = ANCIENT.includes(state.target);
   return CONCEPTS
     .map((c, i) => ({ c, i, rank: c.k?.[state.target] ?? NO_RANK, en: c.k?.en ?? NO_RANK }))
-    .filter(x => x.c.p === pos)
+    .filter(x => x.c.p === pos && (dead ? x.c.L === state.target : !x.c.L))   // the ancient cards live in their own decks
     // synonyms share a rank when they share a translation: the commonest English sense goes first
     .sort((a, b) => a.rank - b.rank || a.en - b.en || a.i - b.i)
     .map(x => x.c)
@@ -137,7 +142,7 @@ function speak(text, lang) {
   player.onerror = () => {
     if (!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
-    speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text.replace(/\[|\]/g, '')), { lang: { ru: 'ru-RU', en: 'en-US', th: 'th-TH' }[lang], rate: .9 }));
+    speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text.replace(/\[|\]/g, '')), { lang: { ru: 'ru-RU', en: 'en-US', th: 'th-TH', sux: 'tr-TR', akk: 'ar-SA' }[lang], rate: .9 }));
   };
   player.src = `audio/${lang}/${fnv(text)}.mp3`;
   player.play().catch(() => {});
@@ -145,21 +150,23 @@ function speak(text, lang) {
 
 // ---- cards -------------------------------------------------------------------------------
 
-const photoOf = c => PHOTOS[c.p + c.e] ? `photos/${c.p}-${c.e.replace(/\W+/g, '-')}.webp` : '';
+// a picture: the drawn sign (c.img) or the photo; a word card borrows the photo of its English noun (c.f)
+const photoKey = c => c.f || c.p + c.e;
+const photoOf = c => c.img || (PHOTOS[photoKey(c)] ? `photos/${photoKey(c)[0]}-${photoKey(c).slice(1).replace(/\W+/g, '-')}.webp` : '');
 
 // who took the photo and where it comes from: a small pill over the corner of the photo, linked to the photo page
 function credit(c) {
-  const p = PHOTOS[c.p + c.e];
+  const p = PHOTOS[photoKey(c)];
   return p ? `<a class="credit" href="${esc(p[1])}" target="_blank" rel="noopener" title="${esc(p[0])} · ${esc(p[2])}">${icon('camera', 'size-3')}<span class="truncate">${esc(p[0])} · ${esc(p[2])}</span></a>` : '';
 }
 
 // two cards with the same translation (create / make = создавать) get the English (Russian for en) word in grey, so they are not mistaken for a repeat
 const sameWord = new Map();
 const hint = c => {
-  const f = FIELD[state.base], k = c.p + c[f];
+  const k = (c.L || '') + c.p + baseWord(c);
   if (!sameWord.has(state.base)) {
     const m = new Map();
-    for (const x of CONCEPTS) m.set(x.p + x[f], (m.get(x.p + x[f]) || 0) + 1);
+    for (const x of CONCEPTS) { const key = (x.L || '') + x.p + (x[FIELD[state.base]] || x.e); m.set(key, (m.get(key) || 0) + 1); }
     sameWord.set(state.base, m);
   }
   return sameWord.get(state.base).get(k) > 1 ? ` <span class="text-sm text-zinc-500">(${esc(c[FIELD[state.base === 'en' ? 'ru' : 'en']])})</span>` : '';
@@ -205,6 +212,10 @@ function keyboard(c) {
 // until a photo exists the post shows the old pictogram (or the first letter) on a dark square
 function media(c) {
   if (c.h) return `<span class="relative size-full" style="background:${c.h}"><span class="absolute right-2 top-2 rounded-full bg-black/40 px-2 py-0.5 font-mono text-[11px] text-zinc-200">${c.h}</span></span>`;   // a colour: the card is filled with it
+  if (c.L) {   // Sumerian / Akkadian: a drawn sign, or a photo with the cuneiform spelling in the corner
+    const photo = photoOf(c), cun = c.u ? `<span class="font-cun absolute left-2 top-2 rounded-full bg-black/50 px-2.5 py-0.5 text-lg leading-snug text-amber-200" aria-hidden="true">${esc(c.u)}</span>` : '';
+    return photo ? `<img class="size-full object-cover" src="${photo}" alt="" loading="lazy" decoding="async">${cun}` : `<span class="font-cun text-7xl text-amber-200" aria-hidden="true">${esc(c.u || '')}</span>`;
+  }
   if (c.p === 'p') return keyboard(c);
   const photo = photoOf(c);
   if (photo) return `<img class="size-full object-cover" src="${photo}" alt="" loading="lazy" decoding="async">`;
@@ -216,7 +227,7 @@ function media(c) {
 
 // five bars: how common the word is (rank in the frequency list of the deck language)
 function frequency(c) {
-  if (c.p === 'd' || c.p === 'l') return '';
+  if (c.p === 'd' || c.p === 'l' || c.L) return '';
   const rank = c.k?.[state.target];
   const lit = !rank ? 0 : rank <= 50 ? 5 : rank <= 200 ? 4 : rank <= 500 ? 3 : rank <= 1000 ? 2 : 1;
   const bars = [0, 1, 2, 3, 4].map(i =>
@@ -224,7 +235,7 @@ function frequency(c) {
   return `<span class="flex items-end gap-px" ${rank ? `title="#${rank}"` : ''} aria-hidden="true">${bars}</span>`;
 }
 
-const transcription = c => (state.target === 'en' ? c.i : state.target === 'th' ? c.x : '') || '';
+const transcription = c => (c.L ? c.x : state.target === 'en' ? c.i : state.target === 'th' ? c.x : '') || '';
 
 // [verb] in a sample sentence -> highlighted verb
 const mark = text => esc(text).replace(/\[(.+?)\]/, '<b class="text-amber-400">$1</b>');
@@ -262,8 +273,8 @@ function carousel(c, word) {
 
 function card(c) {
   const t = TEXT[state.base], letter = c.p === 'l', word = letter ? c.l : c[FIELD[state.target]], tr = transcription(c);
-  const say = letter ? `${c.l} ${c.t}` : word;                              // a consonant is read with its word: ก ไก่
-  const meaning = letter ? esc(`${c.l} ${c.t} · ${c.w} — ${c[FIELD[state.base]]}`) : esc(c[FIELD[state.base]]) + hint(c);   // html (hint is markup)   // school link: ก ไก่ · ko kai — chicken
+  const say = letter ? `${c.l} ${c.t}` : c.say || word;                              // a consonant is read with its word: ก ไก่
+  const meaning = letter ? esc(`${c.l} ${c.t} · ${c.w} — ${c[FIELD[state.base]]}`) : esc(baseWord(c)) + hint(c);   // html (hint is markup)   // school link: ก ไก่ · ko kai — chicken
   const url = `https://translate.google.com/?sl=${state.target}&tl=${state.base}&text=${encodeURIComponent(word)}&op=translate`;
   return `<article class="post overflow-hidden border border-zinc-800 bg-zinc-900 sm:rounded-lg" data-id="${c.p}:${c.e}">
   <header class="flex items-center gap-2 px-3 py-2 text-xs text-zinc-400">
@@ -281,7 +292,7 @@ function card(c) {
   <div class="flex items-center gap-3 px-3 pt-2.5">
     ${heart(c)}
     <button type="button" class="speak action" data-text="${esc(say)}" title="${t.listen}" aria-label="${t.listen}">${icon('volume', 'size-6')}</button>
-    <a class="action" href="${url}" target="_blank" rel="noopener" title="${t.translate}" aria-label="${t.translate}">${icon('translate', 'size-6')}</a>
+    ${c.L ? '' : `<a class="action" href="${url}" target="_blank" rel="noopener" title="${t.translate}" aria-label="${t.translate}">${icon('translate', 'size-6')}</a>`}
     <button type="button" class="share action" title="${t.share}" aria-label="${t.share}">${icon('share', 'size-6')}</button>
     <button type="button" class="copy action ml-auto" data-word="${esc(word)}" title="${t.copy}" aria-label="${t.copy}">${icon('copy', 'size-6')}</button>
   </div>
@@ -290,14 +301,16 @@ function card(c) {
       <span class="font-word ${state.target === 'th' ? 'text-2xl' : 'text-xl'} font-semibold leading-snug">${esc(word)}</span>
       ${tr ? `<span class="ml-2 text-sm text-zinc-500">${esc(tr)}</span>` : ''}
     </button>
-    <div class="more"><div class="overflow-hidden text-sm"><p class="mt-1 text-base text-zinc-300">${meaning}</p>${c.o ? `<p class="mt-1 text-sm text-amber-400/90">${esc(c.o[state.base] || c.o.en)}</p>` : ''}${example(c)}</div></div>
+    <div class="more"><div class="overflow-hidden text-sm"><p class="mt-1 text-base text-zinc-300">${meaning}</p>${c.o && (c.o[state.base] || c.o.en) ? `<p class="mt-1 text-sm text-amber-400/90">${esc(c.o[state.base] || c.o.en)}</p>` : ''}${example(c)}</div></div>
   </div>
 </article>`;
 }
 
 // ---- feed: one column like Instagram on a phone, three on a big screen ---------------------
 
-const byId = new Map(CONCEPTS.map(c => [c.p + ':' + c.e, c]));
+// the Sumerian and Akkadian decks repeat the same English meanings, so their ids carry the language
+const byId = new Map(CONCEPTS.map(c => [(c.L ? c.L + '/' : '') + c.p + ':' + c.e, c]));
+const find = id => byId.get((ANCIENT.includes(state.target) ? state.target + '/' : '') + id);
 
 function paintStats(items) {
   const known = items.filter(c => likeState(c) === 'on').length, old = items.filter(c => likeState(c) === 'old').length, t = TEXT[state.base];
@@ -311,6 +324,7 @@ function paintStats(items) {
 function paintLearned() {
   const t = TEXT[state.base], rows = [];
   for (const c of CONCEPTS) {
+    if (ANCIENT.includes(state.target) ? c.L !== state.target : c.L) continue;
     const at = likes[`${state.target}:${c.p}:${c.e}`];
     if (at) rows.push([at, c]);
   }
@@ -341,7 +355,7 @@ function segment(el, items, current, label) {
 function paintChrome() {
   const t = TEXT[state.base];
   const names = new Intl.DisplayNames([state.base], { type: 'language' });
-  const langName = l => names.of(l);
+  const langName = l => names.of(l) || CODE[l];
   document.documentElement.lang = state.base;
   document.title = t.title;
   document.querySelector('meta[name="description"]').content = t.description;
@@ -352,7 +366,7 @@ function paintChrome() {
   $('projects').textContent = t.projects;
   segment($('base'), LANGS.map(l => [l, CODE[l]]), state.base, langName);
   segment($('target'), otherLangs(state.base).map(l => [l, CODE[l]]), state.target, langName);
-  const kinds = [['a', t.all], ['n', t.n], ['v', t.v], ['p', t.p], ['c', t.c], ['d', t.d], ...(state.target === 'th' ? [['l', t.l]] : [])];
+  const kinds = kindsOf(state.target).map(k => [k, k === 'a' ? t.all : t[k]]);
   segment($('pos'), kinds, state.pos);
   $('posSel').innerHTML = kinds.map(([v, x]) => `<option value="${v}"${v === state.pos ? ' selected' : ''}>${x}</option>`).join('');
 }
@@ -386,8 +400,8 @@ const shareUrl = c => `${location.origin === 'null' ? 'file://' : location.origi
 
 function applyHash() {
   let m;
-  try { m = decodeURIComponent(location.hash.slice(1)).match(/^(ru|en|th)-(ru|en|th)-([nvpcdl])-(.+)$/); } catch (e) {}
-  if (!m || m[1] === m[2] || !byId.has(m[3] + ':' + m[4]) || (m[3] === 'l' && m[2] !== 'th')) return false;
+  try { m = decodeURIComponent(location.hash.slice(1)).match(/^(ru|en|th)-(ru|en|th|sux|akk)-([nvpcdlgwms])-(.+)$/); } catch (e) {}
+  if (!m || m[1] === m[2] || !byId.has((ANCIENT.includes(m[2]) ? m[2] + '/' : '') + m[3] + ':' + m[4]) || !kindsOf(m[2]).includes(m[3])) return false;
   $('q').value = '';
   Object.assign(state, { base: m[1], target: m[2], pos: m[3] });
   paintChrome();
@@ -405,7 +419,7 @@ window.addEventListener('hashchange', applyHash);
 $('grid').addEventListener('click', e => {
   const post = e.target.closest('.post');
   if (!post) return;
-  const c = byId.get(post.dataset.id), lang = state.target;
+  const c = find(post.dataset.id), lang = state.target;
   const copy = e.target.closest('.copy'), share = e.target.closest('.share');
   if (copy) {
     copyText(copy.dataset.word).then(() => flash(copy)).catch(() => {});
@@ -438,7 +452,7 @@ $('grid').addEventListener('scroll', e => {
 $('grid').addEventListener('dblclick', e => {
   const media = e.target.closest('.media');
   if (!media) return;
-  const post = media.closest('.post'), c = byId.get(post.dataset.id);
+  const post = media.closest('.post'), c = find(post.dataset.id);
   setLike(c, true);
   paintLike(post, c);
   media.classList.remove('burst-on');

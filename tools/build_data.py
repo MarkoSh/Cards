@@ -130,6 +130,7 @@ def main():
     with open(os.path.join(ROOT, 'data.js'), 'w', encoding='utf8') as f:
         f.write('const CONCEPTS=' + json.dumps(concepts, ensure_ascii=False, separators=(',', ':')) + ';\n')
     print('concepts:', len(concepts))
+    import add_ancient; add_ancient.main()   # Sumerian and Akkadian cards are appended to data.js (examples are built from the lists above only)
     build_examples(concepts, roman)
     for lang in ('en', 'ru', 'th'):
         for pos in ('n', 'v'):
